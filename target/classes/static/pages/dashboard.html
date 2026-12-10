@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZeroTrust — Security Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&display=swap');
+  :root {
+    --bg:#030810; --panel:#070f1e; --border:#0d2a4a;
+    --accent:#00d4ff; --accent2:#00ff88; --danger:#ff3860;
+    --warning:#ffdd57; --text:#c8e0f0; --text-dim:#4a7a9b;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:var(--bg);font-family:'Rajdhani',sans-serif;color:var(--text);min-height:100vh;display:flex;}
+  body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,212,255,0.02) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,255,0.02) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;}
+
+  /* SIDEBAR */
+  .sidebar{width:220px;min-height:100vh;background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;position:fixed;top:0;left:0;z-index:100;}
+  .sidebar-logo{padding:24px 20px;border-bottom:1px solid var(--border);}
+  .sidebar-logo .brand{font-size:18px;font-weight:700;letter-spacing:3px;color:var(--accent);}
+  .sidebar-logo .sub{font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:2px;color:var(--text-dim);margin-top:2px;}
+  .nav{flex:1;padding:16px 0;}
+  .nav-item{display:flex;align-items:center;gap:10px;padding:12px 20px;cursor:pointer;font-size:14px;font-weight:600;letter-spacing:1px;color:var(--text-dim);transition:all 0.2s;border-left:2px solid transparent;}
+  .nav-item:hover{color:var(--text);background:rgba(0,212,255,0.05);}
+  .nav-item.active{color:var(--accent);border-left-color:var(--accent);background:rgba(0,212,255,0.08);}
+  .nav-item svg{width:16px;height:16px;flex-shrink:0;}
+  .sidebar-footer{padding:16px 20px;border-top:1px solid var(--border);}
+  .user-info{display:flex;align-items:center;gap:10px;margin-bottom:12px;}
+  .user-avatar{width:32px;height:32px;border-radius:50%;background:rgba(0,212,255,0.1);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:var(--accent);}
+  .user-name{font-size:13px;font-weight:600;}
+  .user-role{font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--text-dim);}
+  .logout-btn{width:100%;padding:8px;background:transparent;border:1px solid var(--border);border-radius:3px;color:var(--text-dim);font-family:'Rajdhani',sans-serif;font-size:12px;letter-spacing:2px;cursor:pointer;transition:all 0.2s;}
+  .logout-btn:hover{border-color:var(--danger);color:var(--danger);}
+
+  /* MAIN */
+  .main{margin-left:220px;flex:1;padding:24px;min-height:100vh;}
+  .topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:28px;}
+  .page-title{font-size:24px;font-weight:700;letter-spacing:2px;}
+  .page-sub{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text-dim);margin-top:2px;}
+  .live-badge{display:flex;align-items:center;gap:6px;font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--accent2);}
+  .live-dot{width:7px;height:7px;border-radius:50%;background:var(--accent2);animation:blink 1.5s ease-in-out infinite;}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}
+
+  /* STAT CARDS */
+  .stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px;}
+  .stat-card{background:var(--panel);border:1px solid var(--border);border-radius:4px;padding:20px;position:relative;overflow:hidden;transition:border-color 0.2s;}
+  .stat-card:hover{border-color:var(--accent);}
+  .stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;}
+  .stat-card.blue::before{background:var(--accent);}
+  .stat-card.green::before{background:var(--accent2);}
+  .stat-card.red::before{background:var(--danger);}
+  .stat-card.yellow::before{background:var(--warning);}
+  .stat-label{font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:2px;color:var(--text-dim);margin-bottom:8px;}
+  .stat-value{font-size:36px;font-weight:700;line-height:1;}
+  .stat-value.blue{color:var(--accent);}
+  .stat-value.green{color:var(--accent2);}
+  .stat-value.red{color:var(--danger);}
+  .stat-value.yellow{color:var(--warning);}
+  .stat-change{font-size:12px;color:var(--text-dim);margin-top:6px;}
+
+  /* SECTIONS */
+  .section{display:none;}
+  .section.active{display:block;}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;}
+  .panel-box{background:var(--panel);border:1px solid var(--border);border-radius:4px;padding:20px;}
+  .panel-box-title{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:2px;color:var(--text-dim);margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;}
+  .refresh-btn{background:transparent;border:1px solid var(--border);color:var(--text-dim);padding:4px 10px;font-size:10px;font-family:'Share Tech Mono',monospace;cursor:pointer;border-radius:2px;letter-spacing:1px;}
+  .refresh-btn:hover{border-color:var(--accent);color:var(--accent);}
+
+  /* TABLE */
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  th{font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:2px;color:var(--text-dim);padding:8px 12px;text-align:left;border-bottom:1px solid var(--border);}
+  td{padding:10px 12px;border-bottom:1px solid rgba(13,42,74,0.5);vertical-align:middle;}
+  tr:hover td{background:rgba(0,212,255,0.03);}
+  .badge{display:inline-block;padding:2px 8px;border-radius:2px;font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:1px;}
+  .badge-success{background:rgba(0,255,136,0.1);color:var(--accent2);border:1px solid rgba(0,255,136,0.3);}
+  .badge-danger{background:rgba(255,56,96,0.1);color:var(--danger);border:1px solid rgba(255,56,96,0.3);}
+  .badge-warning{background:rgba(255,221,87,0.1);color:var(--warning);border:1px solid rgba(255,221,87,0.3);}
+  .badge-info{background:rgba(0,212,255,0.1);color:var(--accent);border:1px solid rgba(0,212,255,0.3);}
+  .badge-admin{background:rgba(255,56,96,0.1);color:#ff6b9d;border:1px solid rgba(255,56,96,0.3);}
+  .badge-analyst{background:rgba(0,212,255,0.1);color:var(--accent);border:1px solid rgba(0,212,255,0.3);}
+  .badge-user{background:rgba(0,255,136,0.1);color:var(--accent2);border:1px solid rgba(0,255,136,0.3);}
+  .badge-guest{background:rgba(74,122,155,0.1);color:var(--text-dim);border:1px solid var(--border);}
+
+  /* THREAT CARDS */
+  .threat-list{display:flex;flex-direction:column;gap:10px;}
+  .threat-card{background:rgba(255,56,96,0.05);border:1px solid rgba(255,56,96,0.2);border-radius:3px;padding:14px;position:relative;}
+  .threat-card.CRITICAL{border-color:rgba(255,56,96,0.5);background:rgba(255,56,96,0.08);}
+  .threat-card.HIGH{border-color:rgba(255,56,96,0.3);}
+  .threat-card.MEDIUM{border-color:rgba(255,221,87,0.3);background:rgba(255,221,87,0.05);}
+  .threat-card.LOW{border-color:rgba(0,212,255,0.2);background:rgba(0,212,255,0.03);}
+  .threat-card.INFO{border-color:var(--border);}
+  .threat-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;}
+  .threat-type{font-size:13px;font-weight:700;letter-spacing:1px;}
+  .threat-desc{font-size:12px;color:var(--text-dim);margin-bottom:8px;line-height:1.4;}
+  .threat-meta{display:flex;gap:16px;font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text-dim);}
+  .resolve-btn{background:transparent;border:1px solid var(--accent2);color:var(--accent2);padding:4px 12px;font-size:10px;font-family:'Share Tech Mono',monospace;cursor:pointer;border-radius:2px;letter-spacing:1px;}
+  .resolve-btn:hover{background:rgba(0,255,136,0.1);}
+
+  /* MODAL */
+  .modal{display:none;position:fixed;inset:0;background:rgba(3,8,16,0.85);z-index:999;align-items:center;justify-content:center;}
+  .modal.open{display:flex;}
+  .modal-box{background:var(--panel);border:1px solid var(--border);border-radius:4px;padding:32px;width:460px;position:relative;}
+  .modal-box::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent);}
+  .modal-title{font-size:18px;font-weight:700;letter-spacing:2px;margin-bottom:20px;color:var(--accent);}
+  .form-field{margin-bottom:16px;}
+  .form-field label{display:block;font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:2px;color:var(--text-dim);margin-bottom:6px;}
+  .form-field input,.form-field select{width:100%;background:rgba(0,212,255,0.04);border:1px solid var(--border);border-radius:3px;padding:10px 14px;color:var(--text);font-family:'Share Tech Mono',monospace;font-size:13px;outline:none;}
+  .form-field input:focus,.form-field select:focus{border-color:var(--accent);}
+  .form-field select option{background:var(--panel);}
+  .modal-actions{display:flex;gap:10px;margin-top:20px;}
+  .btn-primary{flex:1;padding:12px;background:transparent;border:1px solid var(--accent);color:var(--accent);font-family:'Rajdhani',sans-serif;font-size:14px;font-weight:700;letter-spacing:3px;cursor:pointer;border-radius:3px;transition:all 0.2s;}
+  .btn-primary:hover{background:rgba(0,212,255,0.1);}
+  .btn-cancel{flex:1;padding:12px;background:transparent;border:1px solid var(--border);color:var(--text-dim);font-family:'Rajdhani',sans-serif;font-size:14px;font-weight:700;letter-spacing:3px;cursor:pointer;border-radius:3px;transition:all 0.2s;}
+  .btn-cancel:hover{border-color:var(--danger);color:var(--danger);}
+
+  .action-btn{background:transparent;border:1px solid var(--border);color:var(--text-dim);padding:3px 8px;font-size:10px;font-family:'Share Tech Mono',monospace;cursor:pointer;border-radius:2px;letter-spacing:1px;margin-right:4px;}
+  .action-btn:hover{border-color:var(--accent);color:var(--accent);}
+  .action-btn.danger:hover{border-color:var(--danger);color:var(--danger);}
+
+  .empty-state{text-align:center;padding:40px;color:var(--text-dim);font-family:'Share Tech Mono',monospace;font-size:12px;}
+
+  .chart-wrap{position:relative;height:200px;}
+
+  .pagination{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;align-items:center;}
+  .page-btn{background:transparent;border:1px solid var(--border);color:var(--text-dim);padding:4px 12px;font-size:11px;font-family:'Share Tech Mono',monospace;cursor:pointer;border-radius:2px;}
+  .page-btn:hover,.page-btn.active{border-color:var(--accent);color:var(--accent);}
+  .page-info{font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--text-dim);}
+
+  .filter-bar{display:flex;gap:10px;margin-bottom:16px;}
+  .filter-bar input{background:rgba(0,212,255,0.04);border:1px solid var(--border);border-radius:3px;padding:8px 12px;color:var(--text);font-family:'Share Tech Mono',monospace;font-size:12px;outline:none;}
+  .filter-bar input:focus{border-color:var(--accent);}
+  .filter-bar select{background:var(--panel);border:1px solid var(--border);border-radius:3px;padding:8px 12px;color:var(--text);font-family:'Share Tech Mono',monospace;font-size:12px;outline:none;cursor:pointer;}
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <div class="brand">ZEROTRUST</div>
+    <div class="sub">SECURITY OPERATIONS</div>
+  </div>
+  <nav class="nav">
+    <div class="nav-item active" onclick="showSection('overview')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+      OVERVIEW
+    </div>
+    <div class="nav-item" onclick="showSection('threats')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      THREATS
+    </div>
+    <div class="nav-item" onclick="showSection('logs')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+      ACCESS LOGS
+    </div>
+    <div class="nav-item" id="usersNavItem" onclick="showSection('users')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+      USERS
+    </div>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="user-info">
+      <div class="user-avatar" id="sidebarAvatar">A</div>
+      <div>
+        <div class="user-name" id="sidebarName">Loading...</div>
+        <div class="user-role" id="sidebarRole">—</div>
+      </div>
+    </div>
+    <button class="logout-btn" onclick="doLogout()">LOGOUT</button>
+  </div>
+</aside>
+
+<!-- MAIN CONTENT -->
+<main class="main">
+  <div class="topbar">
+    <div>
+      <div class="page-title" id="pageTitle">SECURITY OVERVIEW</div>
+      <div class="page-sub" id="pageTime">—</div>
+    </div>
+    <div class="live-badge"><div class="live-dot"></div> LIVE MONITORING</div>
+  </div>
+
+  <!-- OVERVIEW SECTION -->
+  <div class="section active" id="section-overview">
+    <div class="stats-grid">
+      <div class="stat-card blue">
+        <div class="stat-label">REQUESTS (24H)</div>
+        <div class="stat-value blue" id="stat-requests">—</div>
+        <div class="stat-change">Access events logged</div>
+      </div>
+      <div class="stat-card red">
+        <div class="stat-label">ACTIVE THREATS</div>
+        <div class="stat-value red" id="stat-threats">—</div>
+        <div class="stat-change">Unresolved alerts</div>
+      </div>
+      <div class="stat-card yellow">
+        <div class="stat-label">FAILED LOGINS</div>
+        <div class="stat-value yellow" id="stat-failures">—</div>
+        <div class="stat-change">Authentication failures</div>
+      </div>
+      <div class="stat-card green">
+        <div class="stat-label">ACTIVE USERS</div>
+        <div class="stat-value green" id="stat-users">—</div>
+        <div class="stat-change">Registered accounts</div>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="panel-box">
+        <div class="panel-box-title">HOURLY ACTIVITY <button class="refresh-btn" onclick="loadStats()">REFRESH</button></div>
+        <div class="chart-wrap"><canvas id="activityChart"></canvas></div>
+      </div>
+      <div class="panel-box">
+        <div class="panel-box-title">THREAT SEVERITY BREAKDOWN</div>
+        <div class="chart-wrap"><canvas id="threatChart"></canvas></div>
+      </div>
+    </div>
+    <div class="panel-box">
+      <div class="panel-box-title">RECENT THREATS — LIVE FEED</div>
+      <div id="recentThreats" class="threat-list"></div>
+    </div>
+  </div>
+
+  <!-- THREATS SECTION -->
+  <div class="section" id="section-threats">
+    <div class="panel-box" style="margin-bottom:16px;">
+      <div class="panel-box-title">ACTIVE THREAT ALERTS <button class="refresh-btn" onclick="loadThreats()">REFRESH</button></div>
+      <div id="threatsList" class="threat-list"></div>
+    </div>
+  </div>
+
+  <!-- LOGS SECTION -->
+  <div class="section" id="section-logs">
+    <div class="panel-box">
+      <div class="panel-box-title">ACCESS LOG — AUDIT TRAIL</div>
+      <div class="filter-bar">
+        <input type="text" id="filterUser" placeholder="Filter by username..." oninput="loadLogs()"/>
+        <select id="filterAction" onchange="loadLogs()">
+          <option value="">ALL ACTIONS</option>
+          <option value="LOGIN">LOGIN</option>
+          <option value="LOGOUT">LOGOUT</option>
+          <option value="ACCESS">ACCESS</option>
+          <option value="MFA_VERIFY">MFA VERIFY</option>
+        </select>
+        <button class="refresh-btn" onclick="loadLogs()">REFRESH</button>
+      </div>
+      <table>
+        <thead><tr><th>TIME</th><th>USER</th><th>ACTION</th><th>RESOURCE</th><th>IP ADDRESS</th><th>STATUS</th></tr></thead>
+        <tbody id="logsTable"></tbody>
+      </table>
+      <div class="pagination" id="logsPagination"></div>
+    </div>
+  </div>
+
+  <!-- USERS SECTION -->
+  <div class="section" id="section-users">
+    <div class="panel-box">
+      <div class="panel-box-title">
+        USER MANAGEMENT
+        <button class="refresh-btn" onclick="document.getElementById('addUserModal').classList.add('open')">+ ADD USER</button>
+      </div>
+      <table>
+        <thead><tr><th>USERNAME</th><th>EMAIL</th><th>ROLE</th><th>DEPARTMENT</th><th>STATUS</th><th>LAST LOGIN</th><th>ACTIONS</th></tr></thead>
+        <tbody id="usersTable"></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<!-- ADD USER MODAL -->
+<div class="modal" id="addUserModal">
+  <div class="modal-box">
+    <div class="modal-title">CREATE NEW USER</div>
+    <div class="form-field"><label>USERNAME</label><input type="text" id="newUsername"/></div>
+    <div class="form-field"><label>EMAIL</label><input type="email" id="newEmail"/></div>
+    <div class="form-field"><label>PASSWORD</label><input type="password" id="newPassword"/></div>
+    <div class="form-field"><label>ROLE</label>
+      <select id="newRole">
+        <option value="USER">USER</option>
+        <option value="ANALYST">ANALYST</option>
+        <option value="ADMIN">ADMIN</option>
+        <option value="GUEST">GUEST</option>
+      </select>
+    </div>
+    <div class="form-field"><label>DEPARTMENT</label><input type="text" id="newDept"/></div>
+    <div class="modal-actions">
+      <button class="btn-primary" onclick="createUser()">CREATE USER</button>
+      <button class="btn-cancel" onclick="document.getElementById('addUserModal').classList.remove('open')">CANCEL</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const TOKEN = localStorage.getItem('zt_token');
+const USER = JSON.parse(localStorage.getItem('zt_user') || '{}');
+if (!TOKEN) window.location.href = '/index.html';
+
+let logsPage = 0;
+let actChart, thrChart;
+
+function authHeaders() {
+  return { 'Authorization': `Bearer ${TOKEN}`, 'Content-Type': 'application/json' };
+}
+
+async function apiFetch(url, opts = {}) {
+  opts.headers = { ...authHeaders(), ...(opts.headers || {}) };
+  const r = await fetch(url, opts);
+  if (r.status === 401 || r.status === 403) { doLogout(); return null; }
+  return r.json();
+}
+
+// Init
+window.onload = () => {
+  document.getElementById('sidebarName').textContent = USER.username || '—';
+  document.getElementById('sidebarRole').textContent = USER.role || '—';
+  document.getElementById('sidebarAvatar').textContent = (USER.username || 'U')[0].toUpperCase();
+  if (USER.role !== 'ADMIN') document.getElementById('usersNavItem').style.display = 'none';
+  updateClock();
+  setInterval(updateClock, 1000);
+  loadStats();
+  setInterval(loadStats, 30000);
+};
+
+function updateClock() {
+  document.getElementById('pageTime').textContent = new Date().toLocaleString();
+}
+
+function showSection(name) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('section-' + name).classList.add('active');
+  event.currentTarget.classList.add('active');
+  const titles = { overview: 'SECURITY OVERVIEW', threats: 'THREAT ALERTS', logs: 'ACCESS LOGS', users: 'USER MANAGEMENT' };
+  document.getElementById('pageTitle').textContent = titles[name] || name.toUpperCase();
+  if (name === 'logs') loadLogs();
+  if (name === 'users') loadUsers();
+  if (name === 'threats') loadThreats();
+}
+
+async function loadStats() {
+  const data = await apiFetch('/api/monitor/stats');
+  if (!data) return;
+
+  document.getElementById('stat-requests').textContent = data.requestsLast24h;
+  document.getElementById('stat-threats').textContent = data.activeThreats;
+  document.getElementById('stat-failures').textContent = data.failedLogins;
+  document.getElementById('stat-users').textContent = data.activeUsers;
+
+  buildActivityChart(data.hourlyActivity || []);
+  buildThreatChart(data.threatsBySeverity || {});
+  loadRecentThreats();
+}
+
+function buildActivityChart(hourly) {
+  const ctx = document.getElementById('activityChart').getContext('2d');
+  if (actChart) actChart.destroy();
+  actChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: hourly.map(h => h.hour),
+      datasets: [{
+        data: hourly.map(h => h.requests),
+        borderColor: '#00d4ff', backgroundColor: 'rgba(0,212,255,0.08)',
+        tension: 0.4, fill: true, pointRadius: 3, pointBackgroundColor: '#00d4ff'
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: 'rgba(13,42,74,0.5)' }, ticks: { color: '#4a7a9b', font: { family: 'Share Tech Mono', size: 9 } } },
+        y: { grid: { color: 'rgba(13,42,74,0.5)' }, ticks: { color: '#4a7a9b', font: { family: 'Share Tech Mono', size: 9 } } }
+      }
+    }
+  });
+}
+
+function buildThreatChart(severity) {
+  const ctx = document.getElementById('threatChart').getContext('2d');
+  if (thrChart) thrChart.destroy();
+  const labels = Object.keys(severity);
+  const values = Object.values(severity);
+  const colors = { CRITICAL: '#ff3860', HIGH: '#ff6b35', MEDIUM: '#ffdd57', LOW: '#00d4ff', INFO: '#4a7a9b' };
+  thrChart = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels,
+      datasets: [{ data: values, backgroundColor: labels.map(l => colors[l] || '#4a7a9b'), borderWidth: 0 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'right', labels: { color: '#c8e0f0', font: { family: 'Share Tech Mono', size: 10 }, padding: 12 } } }
+    }
+  });
+}
+
+async function loadRecentThreats() {
+  const threats = await apiFetch('/api/monitor/threats');
+  if (!threats) return;
+  const container = document.getElementById('recentThreats');
+  if (!threats.length) { container.innerHTML = '<div class="empty-state">NO ACTIVE THREATS DETECTED</div>'; return; }
+  container.innerHTML = threats.slice(0, 5).map(t => renderThreatCard(t, false)).join('');
+}
+
+async function loadThreats() {
+  const threats = await apiFetch('/api/monitor/threats');
+  if (!threats) return;
+  const container = document.getElementById('threatsList');
+  if (!threats.length) { container.innerHTML = '<div class="empty-state">NO ACTIVE THREATS DETECTED — SYSTEM SECURE</div>'; return; }
+  container.innerHTML = threats.map(t => renderThreatCard(t, true)).join('');
+}
+
+function renderThreatCard(t, showResolve) {
+  const sevColors = { CRITICAL: 'badge-danger', HIGH: 'badge-danger', MEDIUM: 'badge-warning', LOW: 'badge-info', INFO: 'badge-info' };
+  const time = t.detectedAt ? new Date(t.detectedAt).toLocaleString() : '—';
+  return `<div class="threat-card ${t.severity}">
+    <div class="threat-header">
+      <div class="threat-type">${t.type.replace(/_/g,' ')}</div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span class="badge ${sevColors[t.severity] || 'badge-info'}">${t.severity}</span>
+        ${showResolve ? `<button class="resolve-btn" onclick="resolveThreat('${t.id}')">RESOLVE</button>` : ''}
+      </div>
+    </div>
+    <div class="threat-desc">${t.description}</div>
+    <div class="threat-meta">
+      <span>IP: ${t.sourceIp || 'N/A'}</span>
+      <span>USER: ${t.targetUser || 'N/A'}</span>
+      <span>TIME: ${time}</span>
+    </div>
+  </div>`;
+}
+
+async function resolveThreat(id) {
+  await apiFetch(`/api/monitor/threats/${id}/resolve?resolvedBy=${USER.username}`, { method: 'POST' });
+  loadThreats();
+  loadStats();
+}
+
+let totalLogs = 0;
+async function loadLogs() {
+  const user = document.getElementById('filterUser')?.value || '';
+  const action = document.getElementById('filterAction')?.value || '';
+  const data = await apiFetch(`/api/monitor/logs?page=${logsPage}&size=20&username=${user}&action=${action}`);
+  if (!data) return;
+
+  totalLogs = data.total;
+  const tbody = document.getElementById('logsTable');
+  if (!data.logs.length) { tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-dim);padding:20px;">NO LOGS FOUND</td></tr>'; return; }
+  tbody.innerHTML = data.logs.map(l => {
+    const time = l.timestamp ? new Date(l.timestamp).toLocaleString() : '—';
+    const status = l.success
+      ? '<span class="badge badge-success">SUCCESS</span>'
+      : '<span class="badge badge-danger">FAILED</span>';
+    return `<tr><td style="font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--text-dim)">${time}</td>
+      <td>${l.username || '—'}</td>
+      <td><span class="badge badge-info">${l.action || '—'}</span></td>
+      <td style="font-family:'Share Tech Mono',monospace;font-size:11px">${l.resource || '—'}</td>
+      <td style="font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--text-dim)">${l.ipAddress || '—'}</td>
+      <td>${status}</td></tr>`;
+  }).join('');
+
+  const pages = Math.ceil(totalLogs / 20);
+  const pg = document.getElementById('logsPagination');
+  pg.innerHTML = `<span class="page-info">${totalLogs} TOTAL</span>
+    <button class="page-btn" onclick="logsPage=Math.max(0,logsPage-1);loadLogs()" ${logsPage===0?'disabled':''}>PREV</button>
+    <button class="page-btn active">${logsPage+1}/${pages||1}</button>
+    <button class="page-btn" onclick="logsPage++;loadLogs()" ${logsPage>=pages-1?'disabled':''}>NEXT</button>`;
+}
+
+async function loadUsers() {
+  const users = await apiFetch('/api/admin/users');
+  if (!users) return;
+  const tbody = document.getElementById('usersTable');
+  tbody.innerHTML = users.map(u => {
+    const roleClass = { ADMIN:'badge-admin', ANALYST:'badge-analyst', USER:'badge-user', GUEST:'badge-guest' }[u.role] || 'badge-guest';
+    const status = u.locked ? '<span class="badge badge-danger">LOCKED</span>' : u.active ? '<span class="badge badge-success">ACTIVE</span>' : '<span class="badge">INACTIVE</span>';
+    const last = u.lastLogin ? new Date(u.lastLogin).toLocaleString() : 'Never';
+    return `<tr>
+      <td>${u.username}</td>
+      <td style="font-size:12px;color:var(--text-dim)">${u.email || '—'}</td>
+      <td><span class="badge ${roleClass}">${u.role}</span></td>
+      <td style="font-size:12px">${u.department || '—'}</td>
+      <td>${status}</td>
+      <td style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text-dim)">${last}</td>
+      <td>
+        ${u.locked ? `<button class="action-btn" onclick="toggleLock('${u.id}',false)">UNLOCK</button>` : `<button class="action-btn danger" onclick="toggleLock('${u.id}',true)">LOCK</button>`}
+        ${u.active ? `<button class="action-btn danger" onclick="deactivateUser('${u.id}')">DEACTIVATE</button>` : ''}
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+async function toggleLock(id, lock) {
+  await apiFetch(`/api/admin/users/${id}/${lock ? 'lock' : 'unlock'}`, { method: 'PUT' });
+  loadUsers();
+}
+
+async function deactivateUser(id) {
+  if (!confirm('Deactivate this user?')) return;
+  await apiFetch(`/api/admin/users/${id}`, { method: 'DELETE' });
+  loadUsers();
+}
+
+async function createUser() {
+  const body = {
+    username: document.getElementById('newUsername').value,
+    email: document.getElementById('newEmail').value,
+    password: document.getElementById('newPassword').value,
+    role: document.getElementById('newRole').value,
+    department: document.getElementById('newDept').value
+  };
+  const r = await apiFetch('/api/admin/users', { method: 'POST', body: JSON.stringify(body) });
+  if (r && r.success) {
+    document.getElementById('addUserModal').classList.remove('open');
+    loadUsers();
+  } else {
+    alert(r?.error || 'Failed to create user.');
+  }
+}
+
+function doLogout() {
+  fetch('/api/auth/logout', { method: 'POST', headers: authHeaders() }).finally(() => {
+    localStorage.clear();
+    window.location.href = '/index.html';
+  });
+}
+</script>
+</body>
+</html>

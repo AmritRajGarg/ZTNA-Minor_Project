@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZeroTrust — User Portal</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&display=swap');
+  :root { --bg:#030810; --panel:#070f1e; --border:#0d2a4a; --accent:#00d4ff; --accent2:#00ff88; --danger:#ff3860; --warning:#ffdd57; --text:#c8e0f0; --text-dim:#4a7a9b; }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:var(--bg);font-family:'Rajdhani',sans-serif;color:var(--text);min-height:100vh;}
+  body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,212,255,0.02) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,255,0.02) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;}
+
+  .topnav{display:flex;justify-content:space-between;align-items:center;padding:16px 32px;background:var(--panel);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:10;}
+  .nav-brand{font-size:18px;font-weight:700;letter-spacing:3px;color:var(--accent);}
+  .nav-right{display:flex;align-items:center;gap:20px;}
+  .nav-user{font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--text-dim);}
+  .nav-user span{color:var(--accent);}
+  .logout-btn{background:transparent;border:1px solid var(--border);color:var(--text-dim);padding:6px 16px;font-size:12px;font-family:'Share Tech Mono',monospace;cursor:pointer;border-radius:2px;letter-spacing:1px;transition:all 0.2s;}
+  .logout-btn:hover{border-color:var(--danger);color:var(--danger);}
+
+  .content{max-width:1100px;margin:0 auto;padding:32px;}
+
+  .welcome-banner{background:var(--panel);border:1px solid var(--border);border-radius:4px;padding:28px 32px;margin-bottom:24px;position:relative;overflow:hidden;}
+  .welcome-banner::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent);}
+  .welcome-title{font-size:26px;font-weight:700;letter-spacing:2px;margin-bottom:4px;}
+  .welcome-title span{color:var(--accent);}
+  .welcome-sub{font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--text-dim);}
+  .trust-score{position:absolute;right:32px;top:50%;transform:translateY(-50%);text-align:center;}
+  .trust-value{font-size:48px;font-weight:700;color:var(--accent2);line-height:1;}
+  .trust-label{font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:2px;color:var(--text-dim);}
+
+  .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:24px;}
+  .info-card{background:var(--panel);border:1px solid var(--border);border-radius:4px;padding:20px;}
+  .info-card-title{font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:2px;color:var(--text-dim);margin-bottom:12px;}
+  .info-card-value{font-size:16px;font-weight:600;}
+
+  .resources-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:24px;}
+  .resource-card{background:var(--panel);border:1px solid var(--border);border-radius:4px;padding:18px;cursor:pointer;transition:all 0.2s;position:relative;overflow:hidden;}
+  .resource-card:hover{border-color:var(--accent);transform:translateY(-2px);}
+  .resource-card::before{content:'';position:absolute;bottom:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--accent),transparent);opacity:0;transition:opacity 0.2s;}
+  .resource-card:hover::before{opacity:1;}
+  .resource-icon{width:40px;height:40px;border-radius:50%;background:rgba(0,212,255,0.08);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;margin-bottom:12px;}
+  .resource-icon svg{width:18px;height:18px;color:var(--accent);}
+  .resource-name{font-size:14px;font-weight:700;letter-spacing:1px;margin-bottom:4px;}
+  .resource-access{font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:1px;color:var(--accent2);}
+
+  .panel-box{background:var(--panel);border:1px solid var(--border);border-radius:4px;padding:20px;margin-bottom:16px;}
+  .panel-box-title{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:2px;color:var(--text-dim);margin-bottom:16px;}
+
+  .profile-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .profile-field label{display:block;font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:2px;color:var(--text-dim);margin-bottom:4px;}
+  .profile-field p{font-size:14px;font-weight:600;padding:8px 0;border-bottom:1px solid var(--border);}
+
+  .badge{display:inline-block;padding:2px 10px;border-radius:2px;font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:1px;}
+  .badge-admin{background:rgba(255,56,96,0.1);color:#ff6b9d;border:1px solid rgba(255,56,96,0.3);}
+  .badge-analyst{background:rgba(0,212,255,0.1);color:var(--accent);border:1px solid rgba(0,212,255,0.3);}
+  .badge-user{background:rgba(0,255,136,0.1);color:var(--accent2);border:1px solid rgba(0,255,136,0.3);}
+  .badge-guest{background:rgba(74,122,155,0.1);color:var(--text-dim);border:1px solid var(--border);}
+
+  .mfa-section{display:flex;align-items:center;justify-content:space-between;padding:16px;background:rgba(0,212,255,0.04);border:1px solid var(--border);border-radius:3px;}
+  .mfa-info{font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--text-dim);}
+  .mfa-info strong{color:var(--text);display:block;margin-bottom:2px;font-size:13px;}
+  .btn-action{background:transparent;border:1px solid var(--accent);color:var(--accent);padding:8px 20px;font-size:12px;font-family:'Share Tech Mono',monospace;cursor:pointer;border-radius:2px;letter-spacing:2px;transition:all 0.2s;}
+  .btn-action:hover{background:rgba(0,212,255,0.1);}
+  .btn-danger{border-color:var(--danger);color:var(--danger);}
+  .btn-danger:hover{background:rgba(255,56,96,0.1);}
+
+  #mfaSetupBox{display:none;margin-top:16px;padding:16px;background:rgba(0,0,0,0.2);border:1px solid var(--border);border-radius:3px;}
+  .qr-placeholder{width:160px;height:160px;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text-dim);margin:0 auto 12px;}
+  .secret-key{font-family:'Share Tech Mono',monospace;font-size:13px;color:var(--accent);text-align:center;letter-spacing:3px;word-break:break-all;}
+  .secret-label{font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--text-dim);text-align:center;margin-bottom:4px;}
+
+  .zero-trust-info{background:rgba(0,212,255,0.03);border:1px solid rgba(0,212,255,0.1);border-radius:4px;padding:20px;}
+  .zt-principles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px;}
+  .zt-item{text-align:center;padding:12px;}
+  .zt-item-icon{font-size:24px;margin-bottom:6px;}
+  .zt-item-title{font-size:13px;font-weight:700;letter-spacing:1px;color:var(--accent);margin-bottom:4px;}
+  .zt-item-desc{font-size:11px;color:var(--text-dim);line-height:1.4;}
+</style>
+</head>
+<body>
+
+<nav class="topnav">
+  <div class="nav-brand">ZEROTRUST ENTERPRISE</div>
+  <div class="nav-right">
+    <div class="nav-user">LOGGED IN AS <span id="navUsername">—</span></div>
+    <button class="logout-btn" onclick="doLogout()">LOGOUT</button>
+  </div>
+</nav>
+
+<div class="content">
+  <div class="welcome-banner">
+    <div class="welcome-title">WELCOME BACK, <span id="welcomeName">—</span></div>
+    <div class="welcome-sub" id="welcomeSub">ZERO TRUST SESSION ACTIVE — ALL ACTIONS MONITORED AND LOGGED</div>
+    <div class="trust-score">
+      <div class="trust-value">✓</div>
+      <div class="trust-label">VERIFIED</div>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div class="info-card">
+      <div class="info-card-title">ACCESS ROLE</div>
+      <div class="info-card-value" id="infoRole">—</div>
+    </div>
+    <div class="info-card">
+      <div class="info-card-title">DEPARTMENT</div>
+      <div class="info-card-value" id="infoDept">—</div>
+    </div>
+    <div class="info-card">
+      <div class="info-card-title">LAST LOGIN</div>
+      <div class="info-card-value" id="infoLastLogin" style="font-size:12px;">—</div>
+    </div>
+  </div>
+
+  <!-- AUTHORIZED RESOURCES -->
+  <div class="panel-box">
+    <div class="panel-box-title">AUTHORIZED RESOURCES — ROLE-BASED ACCESS</div>
+    <div class="resources-grid" id="resourcesGrid">
+      <div style="color:var(--text-dim);font-family:'Share Tech Mono',monospace;font-size:12px;">Loading resources...</div>
+    </div>
+  </div>
+
+  <!-- PROFILE -->
+  <div class="panel-box">
+    <div class="panel-box-title">MY PROFILE</div>
+    <div class="profile-grid">
+      <div class="profile-field"><label>USERNAME</label><p id="profileUsername">—</p></div>
+      <div class="profile-field"><label>EMAIL</label><p id="profileEmail">—</p></div>
+      <div class="profile-field"><label>ROLE</label><p id="profileRole">—</p></div>
+      <div class="profile-field"><label>DEPARTMENT</label><p id="profileDept">—</p></div>
+      <div class="profile-field"><label>ACCOUNT CREATED</label><p id="profileCreated">—</p></div>
+      <div class="profile-field"><label>SESSION ID</label><p id="profileSession" style="font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--text-dim);">—</p></div>
+    </div>
+  </div>
+
+  <!-- MFA -->
+  <div class="panel-box">
+    <div class="panel-box-title">MULTI-FACTOR AUTHENTICATION</div>
+    <div class="mfa-section">
+      <div class="mfa-info">
+        <strong id="mfaStatus">MFA STATUS: LOADING...</strong>
+        Enable MFA to add an extra layer of security using Google Authenticator.
+      </div>
+      <button class="btn-action" id="mfaToggleBtn" onclick="toggleMfa()">ENABLE MFA</button>
+    </div>
+    <div id="mfaSetupBox">
+      <div class="secret-label">SCAN QR CODE OR ENTER SECRET KEY IN AUTHENTICATOR APP</div>
+      <div class="qr-placeholder">QR CODE<br/>(Use Secret Key Below)</div>
+      <div class="secret-label">SECRET KEY</div>
+      <div class="secret-key" id="mfaSecretKey">—</div>
+      <p style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text-dim);text-align:center;margin-top:12px;">
+        Add to Google Authenticator, then log out and log back in to test MFA.
+      </p>
+    </div>
+  </div>
+
+  <!-- ZERO TRUST INFO -->
+  <div class="zero-trust-info">
+    <div style="font-size:15px;font-weight:700;letter-spacing:2px;color:var(--accent);margin-bottom:4px;">ZERO TRUST PRINCIPLES APPLIED</div>
+    <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text-dim);">This session is governed by Zero Trust Architecture</div>
+    <div class="zt-principles">
+      <div class="zt-item">
+        <div class="zt-item-icon">🔐</div>
+        <div class="zt-item-title">NEVER TRUST</div>
+        <div class="zt-item-desc">Every request is authenticated and authorized independently</div>
+      </div>
+      <div class="zt-item">
+        <div class="zt-item-icon">✅</div>
+        <div class="zt-item-title">ALWAYS VERIFY</div>
+        <div class="zt-item-desc">Identity verified via JWT token on every API call</div>
+      </div>
+      <div class="zt-item">
+        <div class="zt-item-icon">📋</div>
+        <div class="zt-item-title">LEAST PRIVILEGE</div>
+        <div class="zt-item-desc">You can only access resources permitted for your role</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const TOKEN = localStorage.getItem('zt_token');
+const USER = JSON.parse(localStorage.getItem('zt_user') || '{}');
+if (!TOKEN) window.location.href = '/index.html';
+
+const RESOURCE_ICONS = {
+  'User Management': `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>`,
+  'Security Dashboard': `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>`,
+  'File Storage': `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg>`,
+  'Email': `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>`,
+  'default': `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`
+};
+
+function authHeaders() {
+  return { 'Authorization': `Bearer ${TOKEN}`, 'Content-Type': 'application/json' };
+}
+
+async function apiFetch(url, opts = {}) {
+  opts.headers = { ...authHeaders(), ...(opts.headers || {}) };
+  const r = await fetch(url, opts);
+  if (r.status === 401) { doLogout(); return null; }
+  return r.json();
+}
+
+window.onload = async () => {
+  document.getElementById('navUsername').textContent = USER.username || '—';
+  document.getElementById('welcomeName').textContent = (USER.username || 'USER').toUpperCase();
+
+  const profile = await apiFetch('/api/user/profile');
+  if (profile) {
+    document.getElementById('infoRole').innerHTML = `<span class="badge badge-${profile.role.toLowerCase()}">${profile.role}</span>`;
+    document.getElementById('infoDept').textContent = profile.department || '—';
+    document.getElementById('infoLastLogin').textContent = profile.lastLogin !== 'Never' ? new Date(profile.lastLogin).toLocaleString() : 'First Login';
+    document.getElementById('profileUsername').textContent = profile.username;
+    document.getElementById('profileEmail').textContent = profile.email || '—';
+    document.getElementById('profileRole').innerHTML = `<span class="badge badge-${profile.role.toLowerCase()}">${profile.role}</span>`;
+    document.getElementById('profileDept').textContent = profile.department || '—';
+    document.getElementById('profileCreated').textContent = profile.createdAt ? new Date(profile.createdAt).toLocaleDateString() : '—';
+    document.getElementById('profileSession').textContent = USER.sessionId || '—';
+
+    const mfaEnabled = profile.mfaEnabled;
+    document.getElementById('mfaStatus').textContent = `MFA STATUS: ${mfaEnabled ? '✅ ENABLED' : '❌ DISABLED'}`;
+    document.getElementById('mfaToggleBtn').textContent = mfaEnabled ? 'DISABLE MFA' : 'ENABLE MFA';
+    if (mfaEnabled) document.getElementById('mfaToggleBtn').classList.add('btn-danger');
+  }
+
+  const resources = await apiFetch('/api/user/resources');
+  if (resources && resources.resources) {
+    const grid = document.getElementById('resourcesGrid');
+    grid.innerHTML = resources.resources.map(r => `
+      <div class="resource-card">
+        <div class="resource-icon">${RESOURCE_ICONS[r] || RESOURCE_ICONS['default']}</div>
+        <div class="resource-name">${r}</div>
+        <div class="resource-access">ACCESS GRANTED</div>
+      </div>`).join('');
+  }
+};
+
+let mfaEnabled = false;
+async function toggleMfa() {
+  const profile = await apiFetch('/api/user/profile');
+  if (!profile) return;
+
+  if (profile.mfaEnabled) {
+    const r = await apiFetch('/api/auth/mfa-disable', { method: 'POST' });
+    if (r?.success) location.reload();
+  } else {
+    const r = await apiFetch('/api/auth/mfa-setup', { method: 'POST' });
+    if (r?.secret) {
+      document.getElementById('mfaSecretKey').textContent = r.secret;
+      document.getElementById('mfaSetupBox').style.display = 'block';
+      document.getElementById('mfaStatus').textContent = 'MFA STATUS: ✅ ENABLED — SCAN SECRET KEY ABOVE';
+      document.getElementById('mfaToggleBtn').textContent = 'DISABLE MFA';
+      document.getElementById('mfaToggleBtn').classList.add('btn-danger');
+    }
+  }
+}
+
+function doLogout() {
+  fetch('/api/auth/logout', { method: 'POST', headers: authHeaders() }).finally(() => {
+    localStorage.clear();
+    window.location.href = '/index.html';
+  });
+}
+</script>
+</body>
+</html>
