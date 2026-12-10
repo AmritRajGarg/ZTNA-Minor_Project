@@ -1,6 +1,4 @@
-# ZTNA-Minor_Project
-
-**Zero Trust–Based Secure Enterprise Network with Access Monitoring and Threat Detection**
+#Zero Trust–Based Secure Enterprise Network with Access Monitoring and Threat Detection
 
 ## Overview
 This project implements a **Zero Trust Network Architecture (ZTNA)** model where no user or device is trusted by default. Every access request is verified, monitored, and analyzed to improve enterprise network security.
