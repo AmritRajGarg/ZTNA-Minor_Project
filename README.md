@@ -1,6 +1,6 @@
 # Zero Trust Secure Enterprise Network
 ### With Access Monitoring & Threat Detection
-**Minor Project | Java Spring Boot + HTML/CSS/JS**
+**Java Spring Boot + HTML/CSS/JS**
 
 ---
 
